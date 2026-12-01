@@ -26,3 +26,4 @@ jobs:
           name: sortee-chrome-${{ github.sha }}
           path: .output/*-chrome.zip
           retention-days: 14
+          include-hidden-files: true # the ZIP lives in .output/

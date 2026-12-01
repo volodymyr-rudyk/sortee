@@ -93,6 +93,7 @@ jobs:
         with:
           name: sortee-chrome-${{ steps.version.outputs.tag }}
           path: ${{ steps.zip.outputs.path }}
+          include-hidden-files: true # the ZIP lives in .output/
 
       - name: Start Chrome Web Store upload
         # Runs started by GITHUB_TOKEN don't trigger other workflows, except workflow_dispatch.
