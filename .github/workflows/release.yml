@@ -1,0 +1,113 @@
+# Prepares a release: bumps the version, tags it, builds the extension ZIP and
+# attaches it to a GitHub Release. Optionally hands off to publish.yml.
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: "Version bump. 'none' releases the version already in package.json (use for the first release)."
+        type: choice
+        options: [patch, minor, major, none]
+        default: patch
+      publish:
+        description: "Upload to the Chrome Web Store afterwards. 'default' follows the CWS_AUTO_PUBLISH repo variable."
+        type: choice
+        options: [default, "yes", "no"]
+        default: default
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # push the version commit + tag, create the release
+      actions: write # start publish.yml
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+          cache: npm
+
+      - run: npm ci
+      - run: npm run compile
+      - run: npm test
+
+      - name: Bump version and tag
+        id: version
+        env:
+          BUMP: ${{ inputs.bump }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if [ "$BUMP" = "none" ]; then
+            VERSION=$(node -p "require('./package.json').version")
+            git tag -a "v$VERSION" -m "Release v$VERSION"
+          else
+            npm version "$BUMP" -m "chore(release): v%s"
+            VERSION=$(node -p "require('./package.json').version")
+          fi
+          if git ls-remote --exit-code --tags origin "refs/tags/v$VERSION" >/dev/null; then
+            echo "::error::Tag v$VERSION already exists. Pick a bump other than 'none'."
+            exit 1
+          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "tag=v$VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Build ZIP
+        id: zip
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          npm run zip
+          ZIP=".output/sortee-$VERSION-chrome.zip"
+          test -f "$ZIP"
+          MANIFEST_VERSION=$(unzip -p "$ZIP" manifest.json | jq -r .version)
+          if [ "$MANIFEST_VERSION" != "$VERSION" ]; then
+            echo "::error::manifest version $MANIFEST_VERSION != package version $VERSION"
+            exit 1
+          fi
+          echo "path=$ZIP" >> "$GITHUB_OUTPUT"
+
+      - name: Push version commit and tag
+        env:
+          TAG: ${{ steps.version.outputs.tag }}
+        run: git push origin HEAD:main "$TAG"
+
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.version.outputs.tag }}
+          ZIP: ${{ steps.zip.outputs.path }}
+        run: gh release create "$TAG" "$ZIP" --verify-tag --title "Sortee $TAG" --generate-notes
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: sortee-chrome-${{ steps.version.outputs.tag }}
+          path: ${{ steps.zip.outputs.path }}
+
+      - name: Start Chrome Web Store upload
+        # Runs started by GITHUB_TOKEN don't trigger other workflows, except workflow_dispatch.
+        if: inputs.publish == 'yes' || (inputs.publish == 'default' && vars.CWS_AUTO_PUBLISH == 'true')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.version.outputs.tag }}
+          MODE: ${{ vars.CWS_PUBLISH_MODE || 'submit' }}
+        run: |
+          gh workflow run publish.yml --ref main -f tag="$TAG" -f mode="$MODE"
+          echo "Started Chrome Web Store upload of $TAG (mode: $MODE)" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Summary
+        env:
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          echo "### Released $TAG" >> "$GITHUB_STEP_SUMMARY"
+          echo "https://github.com/${{ github.repository }}/releases/tag/$TAG" >> "$GITHUB_STEP_SUMMARY"

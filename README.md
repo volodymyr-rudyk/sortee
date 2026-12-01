@@ -22,6 +22,10 @@ Open the panel with the toolbar icon or **Alt+Shift+S** (change it at `chrome://
 
 Other scripts: `npm test` (unit tests), `npm run compile` (type check), `npm run zip` (Web Store package).
 
+## Releasing
+
+Releases are built and uploaded to the Chrome Web Store by GitHub Actions. See [RELEASING.md](RELEASING.md).
+
 ## Search syntax
 
 Free text matches title, URL and group name. Filters can be combined; prefix with `-` to exclude.

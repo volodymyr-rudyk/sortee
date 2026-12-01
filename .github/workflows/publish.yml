@@ -1,0 +1,89 @@
+# Uploads a release's ZIP to the Chrome Web Store (API v2, service account).
+# Started manually from the Actions tab, or automatically by release.yml.
+name: Publish to Chrome Web Store
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to upload, e.g. v0.1.1 (empty = latest release)"
+        required: false
+        default: ""
+      mode:
+        description: "submit = submit for review, publish when approved · staged = submit for review, publish later by hand · upload-only = upload as draft · dry-run = only check credentials"
+        type: choice
+        options: [submit, staged, upload-only, dry-run]
+        default: submit
+
+concurrency:
+  group: chrome-web-store
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    # Secrets live in this environment. Add "Required reviewers" to it in
+    # Settings → Environments to require a manual approval before each upload.
+    environment: chrome-web-store
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+          cache: npm
+
+      - run: npm ci
+
+      - name: Download release ZIP
+        id: zip
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          if [ -z "$TAG" ]; then TAG=$(gh release view --json tagName -q .tagName); fi
+          gh release download "$TAG" --pattern '*-chrome.zip' --dir dist
+          ZIP=$(ls dist/*-chrome.zip)
+          MANIFEST_VERSION=$(unzip -p "$ZIP" manifest.json | jq -r .version)
+          if [ "v$MANIFEST_VERSION" != "$TAG" ]; then
+            echo "::error::$ZIP has version $MANIFEST_VERSION, expected ${TAG#v}"
+            exit 1
+          fi
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "path=$ZIP" >> "$GITHUB_OUTPUT"
+
+      - name: Upload to Chrome Web Store
+        env:
+          CHROME_API_VERSION: v2
+          CHROME_EXTENSION_ID: ${{ vars.CHROME_EXTENSION_ID }}
+          CHROME_PUBLISHER_ID: ${{ vars.CHROME_PUBLISHER_ID }}
+          SERVICE_ACCOUNT_JSON: ${{ secrets.CHROME_SERVICE_ACCOUNT_JSON }}
+          MODE: ${{ inputs.mode }}
+          ZIP: ${{ steps.zip.outputs.path }}
+        run: |
+          for v in CHROME_EXTENSION_ID CHROME_PUBLISHER_ID SERVICE_ACCOUNT_JSON; do
+            if [ -z "${!v}" ]; then echo "::error::$v is not set (see RELEASING.md)"; exit 1; fi
+          done
+          # jq turns the JSON key's escaped "\n" into real newlines in the PEM key.
+          export CHROME_SERVICE_ACCOUNT_CLIENT_EMAIL=$(jq -r .client_email <<<"$SERVICE_ACCOUNT_JSON")
+          export CHROME_SERVICE_ACCOUNT_PRIVATE_KEY="$(jq -r .private_key <<<"$SERVICE_ACCOUNT_JSON")"
+
+          FLAGS=()
+          case "$MODE" in
+            submit) ;;
+            staged) FLAGS+=(--chrome-publish-type STAGED_PUBLISH) ;;
+            upload-only) FLAGS+=(--chrome-skip-submit-review) ;;
+            dry-run) FLAGS+=(--dry-run) ;;
+          esac
+          npx wxt submit --chrome-zip "$ZIP" "${FLAGS[@]}"
+
+      - name: Summary
+        env:
+          TAG: ${{ steps.zip.outputs.tag }}
+          MODE: ${{ inputs.mode }}
+        run: |
+          echo "### Chrome Web Store: $TAG ($MODE)" >> "$GITHUB_STEP_SUMMARY"
+          echo "Track review status: https://chrome.google.com/webstore/devconsole" >> "$GITHUB_STEP_SUMMARY"
