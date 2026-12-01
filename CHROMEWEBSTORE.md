@@ -1,12 +1,12 @@
 # Chrome Web Store Listing — Sortee
 
-Last updated: 2026-12-01 · Status: not submitted (v0.1 in development)
+Last updated: 2026-12-01 · Status: preparing first submission (v0.1.0, Unlisted)
 
 ## Store Listing
 
 - **Name:** Sortee — Tab Manager
 - **Category:** Productivity → Tools
-- **Short description (≤132 chars):** Search, sort and group all your open tabs in a side panel. Spot duplicates and tabs you haven't used in weeks.
+- **Short description (≤132 chars, taken from the manifest `description`):** Search, sort and group all your open tabs in a side panel. Spot duplicates and tabs you haven't used in weeks.
 - **Detailed description:**
 
   Sortee is a side panel for people who keep dozens or hundreds of tabs open.
@@ -25,9 +25,10 @@ Last updated: 2026-12-01 · Status: not submitted (v0.1 in development)
 
 ## Graphics & Assets
 
-- Icon 128×128: `public/icon/128.png` (placeholder design — replace before submission)
-- Screenshots (1280×800 or 640×400, at least 1): TODO
-- Small promo tile 440×280: TODO
+- Store icon 128×128: `public/icon/128.png` (96px artwork + 16px transparent padding)
+- Screenshots 1280×800: `store-assets/screenshot-1.png` … `screenshot-4.png` (upload in this order)
+- Small promo tile 440×280: `store-assets/promo-small-440x280.png`
+- Regenerate with `scripts/store-assets/capture.cjs` (uses sample data, fictional sites)
 
 ### Screenshot Notes
 
@@ -48,7 +49,8 @@ No host permissions. No content scripts. No remote code.
 
 ### Data Collection
 
-Sortee reads tab titles and addresses ("Web history" category in the dashboard form) only to display them to the user. Opening times and addresses are stored locally in `chrome.storage.local`. Nothing is sent off the device.
+Dashboard form: check **Web history** only (tab titles, URLs and last-used times are read to display them). Everything else unchecked.
+Opening times and tab addresses are stored locally in `chrome.storage.local`. Nothing is sent off the device. No remote code.
 
 ### Data Use Certification
 
@@ -58,18 +60,19 @@ Sortee reads tab titles and addresses ("Web history" category in the dashboard f
 
 ## Privacy Policy
 
-TODO: publish a short policy page (e.g. GitHub Pages) stating: no data leaves the device; tab titles/addresses and opening times are stored locally and deleted when the extension is removed.
+URL: https://volodymyr-rudyk.github.io/sortee/privacy.html (source: `docs/privacy.html`, served by GitHub Pages from `main` /docs)
 
 ## Distribution
 
-- Visibility: Public (start as Unlisted for beta)
+- Visibility: **Unlisted** for v0.1.0 (switch to Public later)
 - Regions: All
 - Pricing: Free
 
 ## Developer Info
 
 - Publisher: Volodymyr Rudyk
-- Support/contact: TODO
+- Contact email: vova.rudyk@gmail.com (must be verified in the dashboard)
+- Homepage: https://volodymyr-rudyk.github.io/sortee/
 
 ## Version History
 
@@ -79,7 +82,7 @@ TODO: publish a short policy page (e.g. GitHub Pages) stating: no data leaves th
 
 ## Review Notes
 
-Single purpose: organize, find and clean up the user's open tabs.
+Single purpose (dashboard field): "Sortee helps users find, sort, group and close their open browser tabs from a side panel."
 
 ### Known Issues / Limitations
 

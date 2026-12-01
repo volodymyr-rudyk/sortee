@@ -4,7 +4,7 @@ export default defineConfig({
   modules: ['@wxt-dev/module-react'],
   manifest: {
     name: 'Sortee — Tab Manager',
-    description: 'Find, sort, group and clean up your open Chrome tabs.',
+    description: "Search, sort and group all your open tabs in a side panel. Spot duplicates and tabs you haven't used in weeks.",
     permissions: ['tabs', 'tabGroups', 'storage', 'sidePanel'],
     action: { default_title: 'Open Sortee' },
     commands: {
